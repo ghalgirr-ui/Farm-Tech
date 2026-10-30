@@ -4,6 +4,28 @@ import Input from "../components/common/Input";
 import { PRODUCT_CATEGORIES } from "../constants/productOptions";
 import { fetchProducts } from "../services/productService";
 
+function MarketplaceProductImage({ product }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = product.images?.[0];
+
+  if (!imageUrl || imageFailed) {
+    return (
+      <div className="product-image" role="img" aria-label={`${product.title} thumbnail`}>
+        🌾
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={imageUrl}
+      alt={product.title}
+      className="product-image"
+      onError={() => setImageFailed(true)}
+    />
+  );
+}
+
 function MarketplacePage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +108,7 @@ function MarketplacePage() {
         <div className="product-grid">
           {products.map((product) => (
             <article key={product._id} className="product-card">
-              <div className="product-image" aria-label={`${product.title} thumbnail`}>🌾</div>
+              <MarketplaceProductImage product={product} />
               <div className="product-body">
                 <div className="product-meta">
                   <span>{product.category}</span>

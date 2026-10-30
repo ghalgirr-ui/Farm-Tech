@@ -891,11 +891,13 @@ select:hover:not(:disabled) {
 }
 
 .product-image {
+  width: 100%;
   height: 180px;
   background: linear-gradient(135deg, rgba(107, 191, 89, 0.25), rgba(20, 33, 24, 0.7));
   display: grid;
   place-items: center;
   font-size: 2.5rem;
+  object-fit: cover;
 }
 
 .product-body {
