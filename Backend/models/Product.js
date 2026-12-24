@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 
+const unicodeLength = (value) => Array.from(value || "").length;
+
 const productSchema = new mongoose.Schema(
   {
     seller: {
@@ -12,13 +14,21 @@ const productSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      minlength: 2
+      minlength: 2,
+      validate: {
+        validator: (value) => unicodeLength(value) <= 100,
+        message: "Title must be no more than 100 characters."
+      }
     },
     description: {
       type: String,
       required: true,
       trim: true,
-      minlength: 10
+      minlength: 10,
+      validate: {
+        validator: (value) => unicodeLength(value) <= 2000,
+        message: "Description must be no more than 2000 characters."
+      }
     },
     category: {
       type: String,
@@ -57,12 +67,20 @@ const productSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      default: "kg"
+      default: "kg",
+      validate: {
+        validator: (value) => unicodeLength(value) <= 50,
+        message: "Unit must be no more than 50 characters."
+      }
     },
     location: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      validate: {
+        validator: (value) => unicodeLength(value) <= 200,
+        message: "Location must be no more than 200 characters."
+      }
     },
     images: {
       type: [String],

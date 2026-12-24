@@ -1,27 +1,48 @@
 const mongoose = require("mongoose");
 const orderService = require("../services/orderService");
+const { isPlainObject } = require("../utils/requestValidation");
 
 const createOrder = async (req, res, next) => {
   try {
-    const { productId, quantity } = req.body;
-
-    if (!productId) {
+    if (!isPlainObject(req.body)) {
       return res.status(400).json({
         success: false,
-        message: "Product ID is required."
+        message: "Request body must be a JSON object."
       });
     }
 
-    if (!mongoose.isValidObjectId(productId)) {
+    const { productId, quantity } = req.body;
+
+    if (typeof productId !== "string" || !productId) {
+      return res.status(400).json({
+        success: false,
+        message: productId === undefined ? "Product ID is required." : "Invalid product ID."
+      });
+    }
+
+    if (!/^[a-f\d]{24}$/i.test(productId) || !mongoose.isValidObjectId(productId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid product ID."
       });
     }
 
+    const requestedQuantity = Object.hasOwn(req.body, "quantity") ? quantity : 1;
+    if (
+      (typeof requestedQuantity !== "number" &&
+        !(typeof requestedQuantity === "string" && /^\d+$/.test(requestedQuantity))) ||
+      !Number.isSafeInteger(Number(requestedQuantity)) ||
+      Number(requestedQuantity) <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Order quantity must be a positive safe whole number."
+      });
+    }
+
     const order = await orderService.createOrder({
       productId,
-      quantity: quantity === undefined ? 1 : quantity,
+      quantity: Number(requestedQuantity),
       buyerId: req.user._id
     });
 

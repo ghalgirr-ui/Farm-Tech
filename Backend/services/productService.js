@@ -1,7 +1,18 @@
 const Product = require("../models/Product");
 const Order = require("../models/Order");
+const { createClientError } = require("../utils/clientError");
+const { validateProductImages } = require("../utils/imageValidation");
+const { unicodeLength } = require("../utils/requestValidation");
 
 const PRODUCT_LIMIT = 12;
+const MAX_SEARCH_LENGTH = 100;
+const MAX_LOCATION_LENGTH = 100;
+const PRODUCT_TEXT_LIMITS = {
+  title: 100,
+  description: 2000,
+  unit: 50,
+  location: 200
+};
 const PRODUCT_CATEGORIES = [
   "Seeds",
   "Fertilizers",
@@ -29,14 +40,45 @@ const EDITABLE_PRODUCT_FIELDS = new Set([
 ]);
 
 const createProductError = (message, statusCode) => {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
+  return createClientError(message, statusCode);
+};
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const validateQueryString = (value, field, maxLength) => {
+  if (value === undefined) {
+    return;
+  }
+
+  if (typeof value !== "string") {
+    throw createProductError(`${field} must be a single string value.`, 400);
+  }
+
+  if (value.length > maxLength) {
+    throw createProductError(`${field} must be no more than ${maxLength} characters.`, 400);
+  }
 };
 
 const buildProductQuery = (filters = {}) => {
   const { category, type, search, location } = filters;
   const query = { status: "ACTIVE" };
+
+  if (category !== undefined && typeof category !== "string") {
+    throw createProductError("Category must be a single string value.", 400);
+  }
+  if (category && category !== "All" && !PRODUCT_CATEGORIES.includes(category)) {
+    throw createProductError("Please choose a valid product category.", 400);
+  }
+
+  if (type !== undefined && typeof type !== "string") {
+    throw createProductError("Listing type must be a single string value.", 400);
+  }
+  if (type && type !== "All" && !LISTING_TYPES.includes(type)) {
+    throw createProductError("Please choose a valid listing type.", 400);
+  }
+
+  validateQueryString(search, "Search", MAX_SEARCH_LENGTH);
+  validateQueryString(location, "Location", MAX_LOCATION_LENGTH);
 
   if (category && category !== "All") {
     query.category = category;
@@ -47,11 +89,11 @@ const buildProductQuery = (filters = {}) => {
   }
 
   if (location && location.trim()) {
-    query.location = { $regex: location.trim(), $options: "i" };
+    query.location = { $regex: escapeRegex(location.trim()), $options: "i" };
   }
 
   if (search && search.trim()) {
-    const keyword = search.trim();
+    const keyword = escapeRegex(search.trim());
     query.$or = [
       { title: { $regex: keyword, $options: "i" } },
       { description: { $regex: keyword, $options: "i" } },
@@ -114,8 +156,23 @@ const getProductById = async (productId) => {
 };
 
 const createProduct = async (productData, sellerId) => {
+  const images = productData.images === undefined ? [] : productData.images;
+  validateProductImages(images);
+  for (const [field, maxLength] of Object.entries(PRODUCT_TEXT_LIMITS)) {
+    if (typeof productData[field] !== "string") {
+      throw createProductError(`${field} must be a string.`, 400);
+    }
+    if (unicodeLength(productData[field]) > maxLength) {
+      throw createProductError(
+        `${field[0].toUpperCase()}${field.slice(1)} must be no more than ${maxLength} characters.`,
+        400
+      );
+    }
+  }
+
   return Product.create({
     ...productData,
+    images,
     seller: sellerId,
     status: productData.status || "ACTIVE",
     type: productData.type || "SALE"
@@ -143,19 +200,23 @@ const updateProduct = async (productId, sellerId, updates) => {
     }
   }
 
-  if (validatedUpdates.title !== undefined && validatedUpdates.title.length < 2) {
+  if (validatedUpdates.title !== undefined && unicodeLength(validatedUpdates.title) < 2) {
     throw createProductError("Title must be at least 2 characters long.", 400);
   }
-  if (validatedUpdates.description !== undefined && validatedUpdates.description.length < 10) {
+  if (validatedUpdates.description !== undefined && unicodeLength(validatedUpdates.description) < 10) {
     throw createProductError("Description must be at least 10 characters long.", 400);
   }
   if (
     validatedUpdates.category !== undefined &&
-    !PRODUCT_CATEGORIES.includes(validatedUpdates.category)
+    (typeof validatedUpdates.category !== "string" ||
+      !PRODUCT_CATEGORIES.includes(validatedUpdates.category))
   ) {
     throw createProductError("Please choose a valid product category.", 400);
   }
-  if (validatedUpdates.type !== undefined && !LISTING_TYPES.includes(validatedUpdates.type)) {
+  if (
+    validatedUpdates.type !== undefined &&
+    (typeof validatedUpdates.type !== "string" || !LISTING_TYPES.includes(validatedUpdates.type))
+  ) {
     throw createProductError("Please choose a valid listing type.", 400);
   }
   if (validatedUpdates.price !== undefined) {
@@ -187,14 +248,6 @@ const updateProduct = async (productId, sellerId, updates) => {
     }
     validatedUpdates.quantity = quantity;
   }
-  if (
-    validatedUpdates.images !== undefined &&
-    (!Array.isArray(validatedUpdates.images) ||
-      validatedUpdates.images.some((image) => typeof image !== "string"))
-  ) {
-    throw createProductError("Images must be provided as a list of image URLs.", 400);
-  }
-
   const product = await Product.findById(productId);
 
   if (!product) {
@@ -203,6 +256,27 @@ const updateProduct = async (productId, sellerId, updates) => {
 
   if (product.seller.toString() !== sellerId.toString()) {
     throw createProductError("You are not allowed to update this product.", 403);
+  }
+
+  for (const [field, maxLength] of Object.entries(PRODUCT_TEXT_LIMITS)) {
+    if (validatedUpdates[field] !== undefined) {
+      const existingValue =
+        typeof product[field] === "string" ? product[field].trim() : "";
+      if (validatedUpdates[field] === existingValue) {
+        delete validatedUpdates[field];
+        continue;
+      }
+      if (unicodeLength(validatedUpdates[field]) > maxLength) {
+        throw createProductError(
+          `${field[0].toUpperCase()}${field.slice(1)} must be no more than ${maxLength} characters.`,
+          400
+        );
+      }
+    }
+  }
+
+  if (validatedUpdates.images !== undefined) {
+    validateProductImages(validatedUpdates.images, product.images);
   }
 
   const changes = { ...validatedUpdates };

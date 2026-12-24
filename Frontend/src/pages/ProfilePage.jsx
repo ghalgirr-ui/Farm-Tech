@@ -15,6 +15,16 @@ const defaultProfile = {
   currentCrop: ""
 };
 
+const PROFILE_FIELD_LIMITS = {
+  name: 100,
+  phone: 32,
+  location: 200,
+  landSize: 50,
+  soilType: 100,
+  waterAvailability: 100,
+  currentCrop: 100
+};
+
 function ProfilePage() {
   const { user } = useAuth();
   const token = localStorage.getItem("farmtech-token");
@@ -69,6 +79,22 @@ function ProfilePage() {
       return;
     }
 
+    for (const [field, limit] of Object.entries(PROFILE_FIELD_LIMITS)) {
+      if (Array.from(profile[field] || "").length > limit) {
+        const label = field === "landSize"
+          ? "Land size"
+          : field === "soilType"
+            ? "Soil type"
+            : field === "waterAvailability"
+              ? "Water availability"
+              : field === "currentCrop"
+                ? "Current crop"
+                : field[0].toUpperCase() + field.slice(1);
+        setError(`${label} must be no more than ${limit} characters.`);
+        return;
+      }
+    }
+
     setSaving(true);
 
     try {
@@ -96,12 +122,12 @@ function ProfilePage() {
 
       <form className="form-panel" onSubmit={handleSubmit} noValidate>
         <div className="auth-grid">
-          <FormField id="profile-name" label="Name" name="name" value={profile.name} onChange={handleChange} />
-          <FormField id="profile-phone" label="Phone" type="tel" name="phone" value={profile.phone} onChange={handleChange} />
+          <FormField id="profile-name" label="Name" name="name" maxLength={100} value={profile.name} onChange={handleChange} />
+          <FormField id="profile-phone" label="Phone" type="tel" name="phone" maxLength={32} value={profile.phone} onChange={handleChange} />
         </div>
 
         <div className="auth-grid">
-          <FormField id="profile-location" label="Your Location" name="location" value={profile.location} onChange={handleChange} />
+          <FormField id="profile-location" label="Your Location" name="location" maxLength={200} value={profile.location} onChange={handleChange} />
           <FormField
             id="profile-language"
             label="Preferred language"
@@ -117,13 +143,13 @@ function ProfilePage() {
         </div>
 
         <div className="auth-grid">
-          <FormField id="profile-land-size" label="Land size" name="landSize" value={profile.landSize} onChange={handleChange} />
-          <FormField id="profile-soil-type" label="Soil type" name="soilType" value={profile.soilType} onChange={handleChange} />
+          <FormField id="profile-land-size" label="Land size" name="landSize" maxLength={50} value={profile.landSize} onChange={handleChange} />
+          <FormField id="profile-soil-type" label="Soil type" name="soilType" maxLength={100} value={profile.soilType} onChange={handleChange} />
         </div>
 
         <div className="auth-grid">
-          <FormField id="profile-water" label="Water availability" name="waterAvailability" value={profile.waterAvailability} onChange={handleChange} />
-          <FormField id="profile-crop" label="Current crop" name="currentCrop" value={profile.currentCrop} onChange={handleChange} />
+          <FormField id="profile-water" label="Water availability" name="waterAvailability" maxLength={100} value={profile.waterAvailability} onChange={handleChange} />
+          <FormField id="profile-crop" label="Current crop" name="currentCrop" maxLength={100} value={profile.currentCrop} onChange={handleChange} />
         </div>
 
         {error && <div className="error-box">{error}</div>}

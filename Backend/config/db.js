@@ -14,8 +14,10 @@ const connectDatabase = async () => {
     console.log("MongoDB connected successfully.");
     return mongoose.connection;
   } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
-    return null;
+    throw new Error(
+      "Could not connect to MongoDB. Verify MONGO_URI and that MongoDB is available.",
+      { cause: error }
+    );
   }
 };
 

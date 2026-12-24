@@ -41,6 +41,8 @@ if (!Number.isInteger(TEST_PORT) || TEST_PORT < 0 || TEST_PORT > 65535) {
 
 process.env.MONGO_URI = TEST_MONGO_URI;
 process.env.JWT_SECRET = testJwtSecret;
+process.env.AUTH_LOGIN_RATE_LIMIT_MAX = "1000";
+process.env.AUTH_REGISTER_RATE_LIMIT_MAX = "1000";
 
 const app = require("../server");
 const User = require("../models/User");
@@ -120,7 +122,7 @@ const apiRequest = async (path, { method = "GET", token, body } = {}) => {
     headers["Content-Type"] = "application/json";
   }
   if (token) {
-    headers.Authorization = `Bearer ${token}`;
+    headers.Authorization = "Bearer " + token;
   }
 
   const response = await fetch(`${baseUrl}${path}`, {
@@ -132,21 +134,49 @@ const apiRequest = async (path, { method = "GET", token, body } = {}) => {
   return { status: response.status, data };
 };
 
-const registerUser = async ({ name, role = "FARMER" } = {}) => {
-  const email = `backend-test-${runId}-${crypto.randomBytes(4).toString("hex")}@example.invalid`;
-  createdUserEmails.add(email);
+const rawRequest = async (
+  path,
+  { method = "GET", token, body, contentType = "application/json" } = {}
+) => {
+  const headers = {
+    "Content-Type": contentType
+  };
+
+  if (token) {
+    headers.Authorization = "Bearer " + token;
+  }
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers,
+    body
+  });
+
+  const data = await response.json();
+  return { status: response.status, data };
+};
+
+const registerUser = async ({
+  name,
+  role = "FARMER",
+  email: requestedEmail,
+  password = "FarmTech-Test-Password-2026"
+} = {}) => {
+  const email =
+    requestedEmail || `backend-test-${runId}-${crypto.randomBytes(4).toString("hex")}@example.invalid`;
+  createdUserEmails.add(email.trim().toLowerCase());
   const response = await apiRequest("/auth/register", {
     method: "POST",
     body: {
       name: name || `Test User ${runId}`,
       email,
-      password: "FarmTech-Test-Password-2026",
+      password,
       role
     }
   });
 
   assert.equal(response.status, 201, response.data.message);
-  return { email, token: response.data.token, user: response.data.user };
+  return { email: response.data.user.email, token: response.data.token, user: response.data.user };
 };
 
 const createListing = async (seller, overrides = {}) => {
@@ -187,6 +217,7 @@ const expiredToken = () =>
 
 module.exports = {
   apiRequest,
+  rawRequest,
   createListing,
   expiredToken,
   registerUser,

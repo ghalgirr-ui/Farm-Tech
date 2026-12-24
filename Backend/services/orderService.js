@@ -1,18 +1,21 @@
 const Order = require("../models/Order");
 const Product = require("../models/Product");
+const { createClientError } = require("../utils/clientError");
 
 const createOrderError = (message, statusCode) => {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
+  return createClientError(message, statusCode);
 };
 
 const createOrder = async ({ productId, quantity, buyerId }) => {
-  const safeQuantity = Number(quantity);
-
-  if (!Number.isInteger(safeQuantity) || safeQuantity <= 0) {
-    throw createOrderError("Order quantity must be a positive whole number.", 400);
+  if (
+    (typeof quantity !== "number" &&
+      !(typeof quantity === "string" && /^\d+$/.test(quantity))) ||
+    !Number.isSafeInteger(Number(quantity)) ||
+    Number(quantity) <= 0
+  ) {
+    throw createOrderError("Order quantity must be a positive safe whole number.", 400);
   }
+  const safeQuantity = Number(quantity);
 
   const product = await Product.findById(productId).select("seller status type quantity price");
   if (!product) {
@@ -35,6 +38,21 @@ const createOrder = async ({ productId, quantity, buyerId }) => {
     throw createOrderError("Requested quantity exceeds available stock.", 409);
   }
 
+  if (!Number.isSafeInteger(product.quantity) || product.quantity < 0) {
+    throw createOrderError("Product stock is invalid.", 409);
+  }
+
+  const totalAmount = product.price * safeQuantity;
+  if (
+    !Number.isFinite(product.price) ||
+    product.price <= 0 ||
+    !Number.isFinite(totalAmount) ||
+    totalAmount <= 0 ||
+    totalAmount > Number.MAX_SAFE_INTEGER
+  ) {
+    throw createOrderError("Order total is outside the supported numeric range.", 400);
+  }
+
   const reservedProduct = await Product.findOneAndUpdate(
     {
       _id: productId,
@@ -55,8 +73,6 @@ const createOrder = async ({ productId, quantity, buyerId }) => {
       { $set: { status: "SOLD" } }
     );
   }
-
-  const totalAmount = product.price * safeQuantity;
 
   let order;
   try {
