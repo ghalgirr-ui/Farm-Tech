@@ -29,6 +29,7 @@ function ProfilePage() {
   const { user } = useAuth();
   const token = localStorage.getItem("farmtech-token");
   const [profile, setProfile] = useState(defaultProfile);
+  const [displayName, setDisplayName] = useState(user?.name || "");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +45,7 @@ function ProfilePage() {
       try {
         const response = await getCurrentUser(token);
         const currentUser = response.user || {};
+        setDisplayName(currentUser.name || "");
         setProfile({
           name: currentUser.name || "",
           phone: currentUser.phone || "",
@@ -99,6 +101,7 @@ function ProfilePage() {
 
     try {
       const response = await updateProfile(token, profile);
+      setDisplayName(response.user?.name || profile.name.trim());
       setSuccess(response.message || "Profile updated successfully.");
     } catch (submitError) {
       setError(submitError.message || "Profile update failed.");
@@ -112,15 +115,20 @@ function ProfilePage() {
   }
 
   return (
-    <div className="page-section">
-      <div className="section-header">
+    <div className="profile-page">
+      <div className="profile-welcome">
+        <span className="profile-initial" aria-hidden="true">
+          {Array.from(displayName.trim())[0]?.toUpperCase() || "F"}
+        </span>
         <div>
-          <p className="eyebrow">Profile</p>
-          <h2>Farmer details</h2>
+          <p>{user?.role === "FARMER" ? "Farmer profile" : "My profile"}</p>
+          <h1>Welcome{displayName.trim() ? `, ${displayName.trim().split(/\s+/)[0]}` : " back"}!</h1>
+          <span>Keep your contact details and language preference up to date.</span>
         </div>
       </div>
 
       <form className="form-panel" onSubmit={handleSubmit} noValidate>
+        <h2>Personal details</h2>
         <div className="auth-grid">
           <FormField id="profile-name" label="Name" name="name" maxLength={100} value={profile.name} onChange={handleChange} />
           <FormField id="profile-phone" label="Phone" type="tel" name="phone" maxLength={32} value={profile.phone} onChange={handleChange} />
@@ -142,6 +150,7 @@ function ProfilePage() {
           />
         </div>
 
+        <h2>Farm details</h2>
         <div className="auth-grid">
           <FormField id="profile-land-size" label="Land size" name="landSize" maxLength={50} value={profile.landSize} onChange={handleChange} />
           <FormField id="profile-soil-type" label="Soil type" name="soilType" maxLength={100} value={profile.soilType} onChange={handleChange} />
@@ -152,8 +161,8 @@ function ProfilePage() {
           <FormField id="profile-crop" label="Current crop" name="currentCrop" maxLength={100} value={profile.currentCrop} onChange={handleChange} />
         </div>
 
-        {error && <div className="error-box">{error}</div>}
-        {success && <div className="status-box"><span className="status-dot" aria-hidden="true" /> <span>{success}</span></div>}
+        {error && <div className="error-box" role="alert">{error}</div>}
+        {success && <div className="status-box" role="status"><span className="status-dot" aria-hidden="true" /> <span>{success}</span></div>}
 
         <Button type="submit" disabled={saving}>
           {saving ? "Saving profile..." : "Save profile"}

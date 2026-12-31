@@ -28,7 +28,7 @@ function App() {
           <Route
             path="/sell"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={["FARMER"]}>
                 <SellProductPage />
               </ProtectedRoute>
             }
@@ -36,7 +36,7 @@ function App() {
           <Route
             path="/my-listings"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={["FARMER"]}>
                 <MyListingsPage />
               </ProtectedRoute>
             }
@@ -44,7 +44,7 @@ function App() {
           <Route
             path="/my-listings/:id/edit"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={["FARMER"]}>
                 <EditListingPage />
               </ProtectedRoute>
             }

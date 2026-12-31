@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import ProductImage from "../components/common/ProductImage";
 import { useAuth } from "../context/AuthContext";
 import { createOrder, fetchProduct } from "../services/productService";
 
@@ -64,7 +65,6 @@ function ProductDetailsPage() {
   if (error) return <div className="status-banner error">{error}</div>;
   if (!product) return <div className="status-banner error">Product not found.</div>;
 
-  const primaryImage = product.images?.[0] || "https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=900&q=80";
   const canPurchase = product.status === "ACTIVE" && product.type === "SALE";
 
   return (
@@ -73,7 +73,11 @@ function ProductDetailsPage() {
 
       <div className="product-detail-card">
         <div className="product-detail-image-wrap">
-          <img src={primaryImage} alt={product.title} className="product-detail-image" />
+          <ProductImage
+            product={product}
+            imageClassName="product-detail-image"
+            frameClassName="product-image-frame--detail"
+          />
         </div>
 
         <div className="product-detail-content">

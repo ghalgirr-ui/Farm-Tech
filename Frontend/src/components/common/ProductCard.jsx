@@ -1,29 +1,21 @@
 import { Link } from "react-router-dom";
+import ProductImage from "./ProductImage";
 
 function ProductCard({ product }) {
-  const imageUrl = product.images?.[0] || "https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=900&q=80";
-
   return (
-    <article className="product-card">
-      <img src={imageUrl} alt={product.title} className="product-image" />
-
-      <div className="product-content">
-        <div className="product-header-row">
-          <span className="tag">{product.category}</span>
-          <span className="price">₹{Number(product.price).toLocaleString("en-IN")}</span>
+    <article className="market-card">
+      <ProductImage product={product} />
+      <div className="market-info">
+        <small>{product.category} {product.type && <> &middot; {product.type}</>}</small>
+        <h2>{product.title}</h2>
+        <strong>&#8377;{Number(product.price).toLocaleString("en-IN")}</strong>
+        <p className="market-summary">{product.description}</p>
+        <div className="market-bottom">
+          <span>{product.location || "Local market"}</span>
+          <Link to={`/marketplace/${product._id}`} aria-label={`View details for ${product.title}`}>
+            View Details &rarr;
+          </Link>
         </div>
-
-        <h3>{product.title}</h3>
-        <p className="product-location">📍 {product.location}</p>
-
-        <div className="product-meta">
-          <span>{product.type}</span>
-          <span>{product.quantity} {product.unit}</span>
-        </div>
-
-        <Link to={`/marketplace/${product._id}`} className="primary-button">
-          View Details
-        </Link>
       </div>
     </article>
   );
